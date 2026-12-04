@@ -60,6 +60,27 @@ app.get('/health', async (req, res) => {
     }
 });
 
+app.get('/r/:code', async (req, res) => {
+    const link = await db.oneOrNone(
+        `UPDATE links
+         SET clicks = clicks + 1
+         WHERE code = $1
+         RETURNING original_url`,
+        [req.params.code]
+    );
+
+    if (!link) {
+        return res.status(404).json({
+            error: 'Link not found'
+        });
+    }
+
+    res.status(302)
+        .location(link.original_url)
+        .set('Cache-Control', 'no-store')
+        .end();
+});
+
 app.use((req, res) => {
     res.status(404).json({
         error: 'Route not found'
