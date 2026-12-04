@@ -5,6 +5,7 @@ const YAML = require('yaml');
 const swaggerUi = require('swagger-ui-express');
 
 const db = require('./database');
+const linksRouter = require('./routes/links');
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use('/api/links', (req, res, next) => {
 });
 
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec));
+app.use('/api/links', linksRouter);
 
 app.get('/health', async (req, res) => {
     try {
