@@ -1,0 +1,351 @@
+openapi: 3.1.0
+
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: API сервісу скорочення посилань
+  license:
+    name: ISC
+    identifier: ISC
+
+servers:
+  - url: http://localhost:8080
+    description: Локальний сервер
+
+security: []
+
+tags:
+  - name: Links
+    description: Керування короткими посиланнями
+  - name: Redirect
+    description: Перенаправлення за короткими посиланнями
+  - name: Health
+    description: Перевірка працездатності сервера
+
+paths:
+  /api/links:
+    post:
+      tags: [Links]
+      operationId: createLink
+      summary: Створити коротке посилання
+      description: >
+        Створює посилання з автоматично згенерованим
+        кодом або власним alias користувача.
+        Однакові оригінальні адреси дозволені.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLink'
+            examples:
+              automatic:
+                summary: Автоматична генерація коду
+                value:
+                  original_url: https://www.google.com
+              custom:
+                summary: Власний alias
+                value:
+                  original_url: https://lnu.edu.ua
+                  alias: university
+      responses:
+        '201':
+          description: Посилання створено
+          headers:
+            Location:
+              required: true
+              description: Шлях до створеного ресурсу
+              schema:
+                type: string
+                example: /api/links/university
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    get:
+      tags: [Links]
+      operationId: getLinks
+      summary: Отримати всі посилання
+      description: >
+        Повертає масив посилань, відсортований
+        за датою створення та коротким кодом
+        у порядку зростання.
+      responses:
+        '200':
+          description: Список посилань
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+
+    get:
+      tags: [Links]
+      operationId: getLink
+      summary: Отримати інформацію про посилання
+      responses:
+        '200':
+          description: Інформація про посилання
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      tags: [Links]
+      operationId: updateLink
+      summary: Змінити оригінальну адресу
+      description: >
+        Змінює лише оригінальну адресу.
+        Короткий код, дата створення та кількість
+        переходів залишаються незмінними.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLink'
+      responses:
+        '200':
+          description: Посилання оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags: [Links]
+      operationId: deleteLink
+      summary: Видалити посилання
+      responses:
+        '204':
+          description: Посилання успішно видалено
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /r/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+
+    get:
+      tags: [Redirect]
+      operationId: redirectLink
+      summary: Перейти за коротким посиланням
+      description: >
+        Збільшує лічильник переходів на одиницю
+        та перенаправляє на оригінальну адресу.
+      responses:
+        '302':
+          description: Тимчасове перенаправлення без тіла відповіді
+          headers:
+            Location:
+              required: true
+              description: Оригінальна адреса
+              schema:
+                type: string
+                format: uri
+                example: https://lnu.edu.ua/
+            Cache-Control:
+              required: true
+              description: Заборона кешування перенаправлення
+              schema:
+                type: string
+                enum: [no-store]
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /health:
+    get:
+      tags: [Health]
+      operationId: checkHealth
+      summary: Перевірити стан сервера та бази даних
+      responses:
+        '200':
+          description: Сервер і база даних працюють
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                  - database
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  database:
+                    type: string
+                    enum: [connected]
+        '503':
+          description: База даних недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Database unavailable
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Короткий код посилання з урахуванням регістру
+      schema:
+        type: string
+      example: university
+
+  schemas:
+    UrlInput:
+      type: string
+      maxLength: 2048
+      pattern: '^https?://\S+$'
+      description: >
+        Коректна HTTP або HTTPS адреса без пробілів
+        та вбудованих облікових даних.
+        Сервер нормалізує адресу перед збереженням.
+      example: https://lnu.edu.ua
+
+    CreateLink:
+      type: object
+      additionalProperties: false
+      required:
+        - original_url
+      properties:
+        original_url:
+          $ref: '#/components/schemas/UrlInput'
+        alias:
+          type: string
+          minLength: 3
+          maxLength: 20
+          pattern: '^[a-zA-Z0-9]{3,20}$'
+          description: Необов'язковий власний короткий код
+          example: university
+
+    UpdateLink:
+      type: object
+      additionalProperties: false
+      required:
+        - original_url
+      properties:
+        original_url:
+          $ref: '#/components/schemas/UrlInput'
+      example:
+        original_url: https://www.wikipedia.org
+
+    Link:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - original_url
+        - short_url
+        - created_at
+        - clicks
+      properties:
+        code:
+          type: string
+          readOnly: true
+          minLength: 3
+          maxLength: 20
+          pattern: '^[a-zA-Z0-9]{3,20}$'
+          example: university
+        original_url:
+          type: string
+          format: uri
+          example: https://lnu.edu.ua/
+        short_url:
+          type: string
+          format: uri
+          readOnly: true
+          example: http://localhost:8080/r/university
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          example: '2026-12-04T18:30:00.000Z'
+        clicks:
+          type: integer
+          minimum: 0
+          readOnly: true
+          example: 0
+
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Link not found
+
+  responses:
+    BadRequest:
+      description: >
+        Некоректна адреса, alias, структура JSON,
+        відсутні обов'язкові поля або неправильний
+        формат тіла запиту.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Invalid URL
+
+    NotFound:
+      description: Посилання з таким кодом не знайдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Link not found
+
+    Conflict:
+      description: Запропонований alias уже зайнятий
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Alias already exists
+
+    InternalError:
+      description: Внутрішня помилка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Internal server error
