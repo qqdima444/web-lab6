@@ -1,0 +1,262 @@
+# Перевірка стану сервера та бази даних — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+
+# Отримання порожнього списку посилань — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
+
+
+# Створення посилання з автоматичним кодом — 201 Created
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://www.google.com"
+}'
+
+
+# Створення посилання з власним alias — 201 Created
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://lnu.edu.ua",
+  "alias": "university"
+}'
+
+
+# Створення посилання із зайнятим alias — 409 Conflict
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://www.wikipedia.org",
+  "alias": "university"
+}'
+
+
+# Створення посилання з некоректною адресою — 400 Bad Request
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "not-a-url"
+}'
+
+
+# Створення посилання з некоректним alias — 400 Bad Request
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://lnu.edu.ua",
+  "alias": "my-link"
+}'
+
+
+# Отримання списку створених посилань — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
+
+
+  # Отримання існуючого посилання — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*'
+
+
+# Отримання неіснуючого посилання — 404 Not Found
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links/notfound123' \
+  -H 'accept: */*'
+
+
+# Зміна оригінальної адреси — 200 OK
+
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://www.wikipedia.org"
+}'
+
+
+# Зміна адреси на некоректну — 400 Bad Request
+
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "not-a-url"
+}'
+
+
+# Зміна неіснуючого посилання — 404 Not Found
+
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/notfound123' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://www.google.com"
+}'
+
+
+# Створення тимчасового посилання — 201 Created
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://github.com",
+  "alias": "temporary"
+}'
+
+
+# Видалення існуючого посилання — 204 No Content
+
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/temporary' \
+  -H 'accept: */*'
+
+
+# Повторне видалення посилання — 404 Not Found
+
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/temporary' \
+  -H 'accept: */*'
+
+
+  # Перенаправлення за коротким посиланням — 302 Found
+
+curl -X 'GET' \
+  'http://localhost:8080/r/university' \
+  -H 'accept: */*'
+
+
+# Перевірка заголовків перенаправлення — 302 Found
+
+curl -i http://localhost:8080/r/university
+
+
+# Отримання інформації про посилання після переходів — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*'
+
+
+# Перенаправлення за неіснуючим посиланням — 404 Not Found
+
+curl -X 'GET' \
+  'http://localhost:8080/r/notfound123' \
+  -H 'accept: */*'
+
+
+  # Перевірка обробки помилок при недоступній базі даних
+# Перед виконанням наступних семи запитів:
+# docker compose stop db
+
+
+# Створення посилання при недоступній БД — 500
+
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://github.com",
+  "alias": "dbtest"
+}'
+
+
+# Отримання списку посилань при недоступній БД — 500
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
+
+
+# Отримання одного посилання при недоступній БД — 500
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*'
+
+
+# Зміна посилання при недоступній БД — 500
+
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/university' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://lnu.edu.ua"
+}'
+
+
+# Видалення посилання при недоступній БД — 500
+
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/temporary' \
+  -H 'accept: */*'
+
+
+# Перенаправлення при недоступній БД — 500
+
+curl -X 'GET' \
+  'http://localhost:8080/r/university' \
+  -H 'accept: */*'
+
+
+# Перевірка стану сервера при недоступній БД — 503
+
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+
+# Відновлення роботи бази даних
+# docker compose start db
+# Дочекатися стану healthy
+
+
+# Перевірка відновлення роботи сервера — 200 OK
+
+curl -i http://localhost:8080/health
+
+
+# Перевірка збереження даних
+# docker compose down
+# docker compose up
+# Дочекатися запуску обох контейнерів
+
+
+# Отримання списку посилань після перезапуску — 200 OK
+
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
