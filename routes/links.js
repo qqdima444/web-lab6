@@ -90,4 +90,54 @@ router.get('/', async (req, res) => {
     res.status(200).json(links.map(formatLink));
 });
 
+router.get('/:code', async (req, res) => {
+    const link = await db.oneOrNone(
+        'SELECT * FROM links WHERE code = $1',
+        [req.params.code]
+    );
+
+    if (!link) {
+        return res.status(404).json({
+            error: 'Link not found'
+        });
+    }
+
+    res.status(200).json(formatLink(link));
+});
+
+router.patch('/:code', async (req, res) => {
+    const data = validateLink(req.body);
+
+    const link = await db.oneOrNone(
+        `UPDATE links
+         SET original_url = $1
+         WHERE code = $2
+         RETURNING *`,
+        [data.original_url, req.params.code]
+    );
+
+    if (!link) {
+        return res.status(404).json({
+            error: 'Link not found'
+        });
+    }
+
+    res.status(200).json(formatLink(link));
+});
+
+router.delete('/:code', async (req, res) => {
+    const result = await db.result(
+        'DELETE FROM links WHERE code = $1',
+        [req.params.code]
+    );
+
+    if (result.rowCount === 0) {
+        return res.status(404).json({
+            error: 'Link not found'
+        });
+    }
+
+    res.status(204).end();
+});
+
 module.exports = router;
