@@ -91,7 +91,13 @@ paths:
 
   /api/links/{code}:
     parameters:
-      - $ref: '#/components/parameters/Code'
+      - name: code
+        in: path
+        required: true
+        description: Короткий код посилання з урахуванням регістру
+        schema:
+          type: string
+        example: university
 
     get:
       tags: [Links]
@@ -151,7 +157,13 @@ paths:
 
   /r/{code}:
     parameters:
-      - $ref: '#/components/parameters/Code'
+      - name: code
+        in: path
+        required: true
+        description: Короткий код посилання з урахуванням регістру
+        schema:
+          type: string
+        example: university
 
     get:
       tags: [Redirect]
@@ -215,16 +227,6 @@ paths:
                 error: Database unavailable
 
 components:
-  parameters:
-    Code:
-      name: code
-      in: path
-      required: true
-      description: Короткий код посилання з урахуванням регістру
-      schema:
-        type: string
-      example: university
-
   schemas:
     UrlInput:
       type: string
